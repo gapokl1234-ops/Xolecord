@@ -1,0 +1,370 @@
+-- [[ SCRICORD CONFIGURATION - LOADING SYSTEM ]] -- 
+local HttpService = game:GetService("HttpService") 
+local player = game.Players.LocalPlayer 
+local JobId = game.JobId 
+
+local MASTER_URL = "https://scricord-cd277-default-rtdb.firebaseio.com/" 
+local MASTER_AUTH = ".json?auth=JqhJxY0QuuLMiY0pyMOpSrlFv8ZiZ8eVWXY8CCNb" 
+
+local BANCO_FINAL_URL = "" 
+local BANCO_NOME_KEY = "" 
+
+-- [[ BRAIN - CONNECTION AND REDIRECTION LOGIC ]] -- 
+
+local function defineBank() 
+    local success, res = pcall(function() 
+        return request({Url = MASTER_URL .. "Banks" .. MASTER_AUTH, Method = "GET"}) 
+    end) 
+    
+    if success and res.StatusCode == 200 then 
+        local banks = HttpService:JSONDecode(res.Body) 
+        local chosen = nil 
+        
+        -- 1. Try to find the server in banks with Status 1 and below 5000 
+        for name, info in pairs(banks) do 
+            local statusNum = tonumber(info.Status) or 0 
+            local msgCount = tonumber(info.Messages) or 0 
+            
+            if statusNum == 1 and msgCount < 5000 then 
+                local check = request({Url = info.URL .. "/Servers/" .. JobId .. ".json?auth=" .. info.Token, Method = "GET"}) 
+                if check.Body ~= "null" then 
+                    chosen = info 
+                    BANK_NAME_KEY = name 
+                    break 
+                end 
+            end 
+        end 
+        
+        -- 2. If not a valid folder is found, search for any Status 1 bank with a space 
+        if not chosen then 
+            for name, info in pairs(bancos) do 
+                local statusNum = tonumber(info.Status) or 0 
+                local msgCount = tonumber(info.Mensagens) or 0 
+                
+                if statusNum == 1 and msgCount < 5000 then 
+                    escolhido = info 
+                    BANCO_NOME_KEY = nome 
+                    break 
+                end 
+            end 
+        end 
+        
+        if escolhido then 
+            BANCO_FINAL_URL = escolhido.URL .. "/Servidores/" .. JobId .. ".json?auth=" .. escolhido.Token 
+            return escolhido 
+        end 
+    end 
+    return nil 
+end 
+
+local bancoInfo = DefinaBanco() 
+local masterDados = HttpService:JSONDecode(request({Url = MASTER_URL .. ".json?auth=JqhJxY0QuuLMiY0pyMOpSrlFv8ZiZ8eVWXY8CCNb", Method = "GET"}).Body)
+
+if not masterDados or masterDados.StatusGlobal ~= "ON" then 
+    print("SCRICORD: Offline.") 
+    return 
+end
+
+-- [][][][][][][][][][][][][][][][][][][][][][][]> INTERFACE (NÃO MUDADA)
+
+local playerGui = player:WaitForChild("PlayerGui")
+if playerGui:FindFirstChild("Scricord") then playerGui.Scricord:Destroy() end
+
+local screenGui = Instance.new("ScreenGui", playerGui)
+screenGui.Name = "Scricord"
+screenGui.ResetOnSpawn = false
+
+local Cores = {
+    BlackAmoled = Color3.fromRGB(0, 0, 0),
+    PretoClaro = Color3.fromRGB(20, 20, 20),
+    Texto = Color3.fromRGB(220, 220, 220),
+    Destaque = Color3.fromHex("#B0C4DE"),
+    Info = Color3.fromRGB(255, 165, 0),
+    Perigo = Color3.fromRGB(255, 0, 0),
+    PerigoBorda = Color3.fromRGB(255, 100, 100)
+}
+
+local holder = Instance.new("Frame", screenGui)
+holder.Size = UDim2.new(0.65, 0, 0.5, 0)
+holder.Position = UDim2.new(0.5, 0, 0.55, 0) 
+holder.AnchorPoint = Vector2.new(0.5, 0.5)
+holder.BackgroundTransparency = 1
+holder.ClipsDescendants = false 
+
+local userFrame = Instance.new("Frame", holder)
+userFrame.Size = UDim2.new(0, 170, 0, 50) 
+userFrame.Position = UDim2.new(0, 0, 1, -20) 
+userFrame.BackgroundColor3 = Cores.BlackAmoled
+userFrame.BorderSizePixel = 0
+userFrame.ZIndex = 1 
+local ufCorner = Instance.new("UICorner", userFrame)
+ufCorner.CornerRadius = UDim.new(0, 8)
+
+local lineDetail = Instance.new("Frame", userFrame)
+lineDetail.Size = UDim2.new(0.9, 0, 0, 2)
+lineDetail.Position = UDim2.new(0.05, 0, 1, 0)
+lineDetail.BackgroundColor3 = Cores.Destaque
+lineDetail.BorderSizePixel = 0
+lineDetail.ZIndex = 2
+
+local userImage = Instance.new("ImageLabel", userFrame)
+userImage.Size = UDim2.new(0, 24, 0, 24)
+userImage.Position = UDim2.new(0, 10, 0.5, 0) 
+userImage.BackgroundTransparency = 1
+userImage.Image = game:GetService("Players"):GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
+userImage.ZIndex = 2
+Instance.new("UICorner", userImage).CornerRadius = UDim.new(0, 4)
+
+local userName = Instance.new("TextLabel", userFrame)
+userName.Size = UDim2.new(1, -50, 0, 20)
+userName.Position = UDim2.new(0, 42, 0.55, 0) 
+userName.Text = player.DisplayName
+userName.Font = Enum.Font.SourceSansBold
+userName.TextColor3 = Cores.Texto
+userName.TextSize = 14
+userName.TextXAlignment = Enum.TextXAlignment.Left
+userName.BackgroundTransparency = 1
+userName.ZIndex = 2
+
+local main = Instance.new("Frame", holder)
+main.Size = UDim2.new(1, 0, 1, 0)
+main.BackgroundColor3 = Cores.BlackAmoled
+main.BorderSizePixel = 0
+main.ZIndex = 10 
+local mainCorner = Instance.new("UICorner", main)
+mainCorner.CornerRadius = UDim.new(0, 10)
+local mainStroke = Instance.new("UIStroke", main)
+mainStroke.Color = Cores.Destaque 
+mainStroke.Thickness = 2
+mainStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local separatorBg = Instance.new("Frame", main)
+separatorBg.Size = UDim2.new(0.22, 0, 1, 0)
+separatorBg.BackgroundColor3 = Cores.PretoClaro
+separatorBg.BorderSizePixel = 0
+separatorBg.ZIndex = 11
+Instance.new("UICorner", separatorBg).CornerRadius = UDim.new(0, 10)
+
+local sidebar = Instance.new("Frame", main)
+sidebar.Size = UDim2.new(0.2, 0, 1, 0)
+sidebar.BackgroundTransparency = 1
+sidebar.ZIndex = 12
+
+local serverBtn = Instance.new("TextButton", sidebar)
+serverBtn.Size = UDim2.new(0.85, 0, 0, 25)
+serverBtn.Position = UDim2.new(0.07, 0, 0, 15)
+serverBtn.BackgroundColor3 = Cores.Destaque
+serverBtn.Text = "SERVIDOR"
+serverBtn.TextColor3 = Cores.BlackAmoled
+serverBtn.Font = Enum.Font.SourceSansBold
+serverBtn.TextSize = 10
+serverBtn.ZIndex = 13
+Instance.new("UICorner", serverBtn).CornerRadius = UDim.new(0, 6)
+
+local line = Instance.new("Frame", sidebar)
+line.Size = UDim2.new(0.7, 0, 0, 1)
+line.Position = UDim2.new(0.15, 0, 0, 48)
+line.BackgroundColor3 = Cores.Destaque 
+line.ZIndex = 13
+
+local chatContainer = Instance.new("Frame", main)
+chatContainer.Position = UDim2.new(0.26, 0, 0.05, 0)
+chatContainer.Size = UDim2.new(0.71, 0, 0.75, 0)
+chatContainer.BackgroundTransparency = 1
+chatContainer.ZIndex = 11
+
+local chatArea = Instance.new("ScrollingFrame", chatContainer)
+chatArea.Size = UDim2.new(1, -10, 1, -10)
+chatArea.BackgroundTransparency = 1
+chatArea.ScrollBarThickness = 2
+chatArea.CanvasSize = UDim2.new(0, 0, 0, 0)
+chatArea.AutomaticCanvasSize = Enum.AutomaticSize.Y
+chatArea.ZIndex = 12
+
+local chatLayout = Instance.new("UIListLayout", chatArea)
+chatLayout.Padding = UDim.new(0, 4)
+chatLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+
+local inputFrame = Instance.new("Frame", main)
+inputFrame.Size = UDim2.new(0.71, 0, 0.1, 0)
+inputFrame.Position = UDim2.new(0.26, 0, 0.85, 0)
+inputFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+inputFrame.ZIndex = 11
+Instance.new("UICorner", inputFrame).CornerRadius = UDim.new(0, 8)
+local inputStroke = Instance.new("UIStroke", inputFrame)
+inputStroke.Color = Cores.Destaque 
+inputStroke.Thickness = 1.5
+
+local input = Instance.new("TextBox", inputFrame)
+input.Size = UDim2.new(1, -15, 1, 0)
+input.Position = UDim2.new(0, 8, 0, 0)
+input.BackgroundTransparency = 1
+input.Text = ""
+input.PlaceholderText = "Mensagem para o Servidor..."
+input.TextColor3 = Cores.Texto
+input.Font = Enum.Font.SourceSans
+input.TextSize = 15
+input.ZIndex = 12
+input.TextXAlignment = Enum.TextXAlignment.Left
+input.TextYAlignment = Enum.TextYAlignment.Center
+
+local bottomBar = Instance.new("Frame", holder)
+bottomBar.Size = UDim2.new(0, 80, 0, 35)
+bottomBar.Position = UDim2.new(1, -80, 1, 10)
+bottomBar.BackgroundTransparency = 1
+bottomBar.ZIndex = 15
+
+local closeBtn = Instance.new("TextButton", bottomBar)
+closeBtn.Size = UDim2.new(0, 35, 0, 35)
+closeBtn.Position = UDim2.new(1, -35, 0, 0)
+closeBtn.BackgroundColor3 = Cores.BlackAmoled
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Cores.Destaque
+closeBtn.Font = Enum.Font.SourceSansBold
+closeBtn.TextSize = 20
+closeBtn.ZIndex = 15
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+local closeStroke = Instance.new("UIStroke", closeBtn)
+closeStroke.Color = Cores.Destaque
+
+local confirming = false
+closeBtn.MouseButton1Click:Connect(function()
+    if not confirming then
+        confirming = true
+        closeBtn.BackgroundColor3 = Cores.Perigo
+        closeBtn.TextColor3 = Color3.new(1, 1, 1)
+        closeStroke.Color = Cores.PerigoBorda
+        task.wait(3)
+        confirming = false
+        closeBtn.BackgroundColor3 = Cores.BlackAmoled
+        closeBtn.TextColor3 = Cores.Destaque
+        closeStroke.Color = Cores.Destaque
+    else
+        screenGui:Destroy()
+    end
+end)
+
+local dragArea = Instance.new("ImageButton", bottomBar)
+dragArea.Size = UDim2.new(0, 35, 0, 35)
+dragArea.Position = UDim2.new(1, -75, 0, 0)
+dragArea.BackgroundColor3 = Cores.BlackAmoled
+dragArea.Image = "rbxassetid://89663962408602"
+dragArea.ImageColor3 = Cores.Destaque
+dragArea.ScaleType = Enum.ScaleType.Fit
+dragArea.ZIndex = 15
+Instance.new("UICorner", dragArea).CornerRadius = UDim.new(0, 6)
+local dragStroke = Instance.new("UIStroke", dragArea)
+dragStroke.Color = Cores.Destaque
+
+local UIS = game:GetService("UserInputService")
+local dragging, dragStart, startPos
+local targetPos = holder.Position
+
+dragArea.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = holder.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        targetPos = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+game:GetService("RunService").RenderStepped:Connect(function()
+    holder.Position = holder.Position:Lerp(targetPos, 0.15)
+end)
+
+local function addMsg(autor, texto, corTexto)
+    if #chatArea:GetChildren() > 50 then chatArea:GetChildren()[2]:Destroy() end
+    local msgLabel = Instance.new("TextLabel", chatArea)
+    msgLabel.Size = UDim2.new(1, -10, 0, 0)
+    msgLabel.AutomaticSize = Enum.AutomaticSize.Y
+    msgLabel.BackgroundTransparency = 1
+    msgLabel.Font = Enum.Font.SourceSans
+    msgLabel.TextSize = 15
+    msgLabel.TextColor3 = corTexto or Cores.Texto
+    msgLabel.RichText = true
+    msgLabel.Text = "<b>" .. autor .. ":</b> " .. texto
+    msgLabel.TextXAlignment = Enum.TextXAlignment.Left
+    msgLabel.TextWrapped = true
+    msgLabel.ZIndex = 13
+    task.wait(0.01)
+    chatArea.CanvasPosition = Vector2.new(0, 999999)
+end
+
+local toggleBtn = Instance.new("ImageButton", screenGui)
+toggleBtn.Size = UDim2.new(0, 40, 0, 40)
+toggleBtn.AnchorPoint = Vector2.new(0.5, 0)
+toggleBtn.Position = UDim2.new(0.5, 0, 0, 5)
+toggleBtn.BackgroundColor3 = Cores.BlackAmoled
+toggleBtn.Image = "rbxassetid://114458970661188"
+toggleBtn.ScaleType = Enum.ScaleType.Fit
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 8)
+Instance.new("UIStroke", toggleBtn).Color = Cores.Destaque
+
+toggleBtn.MouseButton1Click:Connect(function() holder.Visible = not holder.Visible end) 
+
+-- [][][][][][][][][][][][][][][][][][][][][][][]> NETWORK LOGIC (UPDATED) local lastCheck 
+
+= os.time() - 10 
+
+local function sendMessage(text) 
+    if text == "" or FINAL_URL_BANK == "" then return end 
+    if #text > 400 then addMsg("POLAR", "Maximum 400 characters!", Colors.Danger) return end 
+    
+    local data = { Author = player.DisplayName, Content = text, Date = os.time() } 
+    input.Text = "" 
+    pcall(function() 
+        request({ Url = FINAL_URL_BANK, Method = "POST", Body = HttpService:JSONEncode(data) }) 
+        local current = tonumber(request({Url = MASTER_URL .. "Banks/" .. BANK_NAME_KEY .. "/Messages" .. MASTER_AUTH, Method = "GET"}).Body) or 0 
+        request({ Url = MASTER_URL .. "Banks/" .. BANK_NAME_KEY .. "/Messages" .. MASTER_AUTH, Method = "PUT", Body = tostring(current + 1) }) 
+    end) 
+end 
+
+input.FocusLost:Connect(function(enter) if enter then sendMessage(input.Text) end end) 
+
+task.spawn(function() 
+    addMsg("POLAR", masterData.SystemMessage or "Scricord running", Colors.Highlight) 
+    addMsg("╚═", BANCO_NOME_KEY and "Connection established with " .. BANCO_NOME_KEY or "Error 404.", Cores.Info) 
+    
+    while true do 
+        if BANCO_FINAL_URL ~= "" then 
+            -- Checks if the current database is full or closed (Status 0) 
+            local statusData = HttpService:JSONDecode(request({Url = MASTER_URL .. "Databases/" .. BANCO_NOME_KEY .. MASTER_AUTH, Method = "GET"}).Body) 
+            if statusData and (tonumber(statusData.Status) == 0 or (tonumber(statusData.Mensagens) or 0) >= 5000) then 
+                defineDatabase() 
+                addMsg("POLAR", "checking connection", Cores.Info) 
+            end 
+
+            local success, res = pcall(function() return request({Url = BANCO_FINAL_URL, Method = "GET"}) end) 
+            if success and res.StatusCode == 200 then 
+                local messages = HttpService:JSONDecode(res.Body) 
+                if messages then 
+                    locallistaMsgs = {} 
+                    for id, msg in pairs(messages) do 
+                        if msg.Data and type(msg.Data) == "number" and msg.Data > lastCheck then 
+                            table.insert(listaMsgs,msg)
+                        end
+                    end
+                    table.sort(listaMsgs, function(a, b) return a.Data < b.Data end)
+                    for _, msg in ipairs(listaMsgs) do(Data end) 
+                        addMsg(msg.Author, msg.Content) 
+                        lastCheck = msg.Data 
+                    end 
+                end
+            end
+        end
+        task.wait(3)
+    end
+end)
